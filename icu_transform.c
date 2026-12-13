@@ -33,6 +33,7 @@ icu_transforms_list(PG_FUNCTION_ARGS)
 	UErrorCode status = U_ZERO_ERROR;
 	UEnumeration *en;
 	const char *elt;
+	int32_t elt_len;
 
 	if (SRF_IS_FIRSTCALL())
 	{
@@ -46,12 +47,13 @@ icu_transforms_list(PG_FUNCTION_ARGS)
 	funcctx = SRF_PERCALL_SETUP();
 	en = (UEnumeration*) funcctx->user_fctx;
 
-	elt = uenum_next(en, NULL, &status);
+	/* uenum_next() reports the length; the string is not always NUL-terminated */
+	elt = uenum_next(en, &elt_len, &status);
 	if (U_FAILURE(status))
 		elog(ERROR, "uenum_next failed: %s", u_errorName(status));
 	if (elt)
 	{
-		text* item = cstring_to_text(elt);
+		text* item = cstring_to_text_with_len(elt, elt_len);
 		SRF_RETURN_NEXT(funcctx, PointerGetDatum(item));
 	}
 	else
